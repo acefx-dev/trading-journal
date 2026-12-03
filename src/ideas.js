@@ -78,7 +78,7 @@ export async function loadIdeas(db, { sample, scope, from = 0, to = 8.64e15, inc
     out.push({
       id: idea.id, symbol: idea.symbol, direction: idea.direction, lead_account_id: idea.account_id, lead_name: idea.lead_name,
       strategy_id: idea.strategy_id, strategy_name: idea.strategy_name, rating: idea.rating, emotion: idea.emotion,
-      reviewed: !!idea.reviewed_at, has_notes: !!(idea.notes && idea.notes.trim()),
+      reviewed: !!idea.reviewed_at, washed: !!idea.washed, has_notes: !!(idea.notes && idea.notes.trim()),
       screenshots: shotsByIdea[idea.id] || 0, links: linksByIdea[idea.id] || 0,
       checklistTotal: stratItems.size, checklistDone: done, checklistMissed: missed, mistakes: mistByIdea[idea.id] || [],
       ...agg,

@@ -32,7 +32,7 @@ export function Ideas({ id }) {
   // on a wide screen, open the first idea when none is chosen
   useEffect(() => { if (!id && list.length && !narrow()) location.replace('#/ideas/' + list[0].id); }, [id, list.length && list[0].id]);
   const closed = list.filter((i) => i.status === 'closed');
-  const sum = { n: list.length, w: closed.filter((i) => i.basisNet > 0).length, l: closed.filter((i) => i.basisNet < 0).length,
+  const sum = { n: list.length, w: closed.filter((i) => !i.washed && i.basisNet > 0).length, l: closed.filter((i) => !i.washed && i.basisNet < 0).length,
     r: closed.reduce((a, i) => a + (i.r || 0), 0), net: closed.reduce((a, i) => a + i.net, 0) };
   const idx = list.findIndex((i) => i.id === selId);
   const go = (k) => { const n = list[idx + k]; if (n) location.hash = '#/ideas/' + n.id; };
@@ -81,7 +81,7 @@ function Row({ i, on }) {
     <span><span class="hstack" style="gap:7px;flex-wrap:nowrap"><b style="color:var(--text)">${i.symbol}</b><${Dir} d=${i.direction}/>${i.lead_positions > 1 && html`<span class="sub num">×${i.lead_positions}</span>`}</span>
       <span class="sub" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px">${i.strategy_name || 'No strategy'}</span></span>
     <span class="num r mut">${i.status === 'open' ? 'open' : fmt.dur(i.close_time - i.open_time).replace(' min', 'm').replace(' h ', 'h ')}</span>
-    <span class="r">${i.status === 'open' ? html`<span class="mut">—</span>` : html`<${R} v=${i.r}/>`}</span>
+    <span class="r">${i.status === 'open' ? html`<span class="mut">—</span>` : i.washed ? html`<span title=${`Washed: counts as break-even (actual ${fmt.r(i.r)})`}><span class="num mut">${fmt.r(i.r)}</span><span class="sub" style="display:block;font-size:10.5px">washed</span></span>` : html`<${R} v=${i.r}/>`}</span>
     <span class="r" style="font-weight:600">${i.status === 'open' ? html`<${Money} v=${i.floating}/>` : html`<${Money} v=${i.net} dec=${0}/>`}</span>
     <span class="num hide-sm" style="color:var(--amber);letter-spacing:1px">${i.rating ? '★'.repeat(i.rating) + '☆'.repeat(5 - i.rating) : html`<span class="mut">—</span>`}</span>
     <span><span class=${cls('chip', st === 'open' ? 'b' : st === 'done' ? 'g' : 'a')}>${st === 'open' ? 'Open' : st === 'done' ? 'Reviewed' : 'To review'}</span></span>
@@ -122,6 +122,10 @@ function IdeaPanel({ id, prev, next, reloadList }) {
   const risk = d.risk, sent = d.sentiment;
   const twins = [...new Set(d.positions.filter((p) => p.copy_link === 'twin').map((p) => p.account_id))];
   const leadCheck = risk && risk.checks.find((c) => c.account_id === focus.account_id);
+  const toggleWashed = async () => {
+    try { await api('/ideas/' + i.id, { method: 'PUT', body: { washed: !i.washed } }); toast(i.washed ? 'No longer washed: counts as a win or loss again' : 'Marked as washed: counts as break-even'); reload(); } catch (e) { toast(e.message, true); }
+  };
+  const nearBe = !i.washed && i.status === 'closed' && focus.r != null && Math.abs(focus.r) < 0.15;
   const toggleReviewed = async () => {
     try { await api('/ideas/' + i.id, { method: 'PUT', body: { reviewed: !i.reviewed_at } }); toast(i.reviewed_at ? 'Marked as not reviewed' : 'Marked as reviewed'); reload(); } catch (e) { toast(e.message, true); }
   };
@@ -132,6 +136,7 @@ function IdeaPanel({ id, prev, next, reloadList }) {
         <h2 style="margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em">${i.symbol} ${i.direction === 'long' ? 'Long' : 'Short'}</h2>
         ${i.status === 'open' ? html`<span class="chip b">Open</span>` : i.reviewed_at ? html`<span class="chip g">Reviewed</span>` : html`<span class="chip a">To review</span>`}
         ${i.strategy_name && html`<span class="chip">${i.strategy_name}</span>`}
+        ${!!i.washed && html`<span class="chip" title="You marked this trade washed: it counts as break-even, not a win or loss. The real P&L still counts in your totals.">Washed</span>`}
         ${twins.length > 0 && html`<span class="chip b" title="The same trade placed by hand on another account was linked here, so you review it once">${i.accounts.length} accounts · one review</span>`}
         ${sent && sent.align && sent.align !== 'unset' && html`<span class=${cls('chip', sent.align === 'with' ? 'g' : sent.align === 'against' ? 'r' : '')} title=${`Your ${sent.day} bias: ${BIAS[sent.bias] || 'not set'}`}>${sent.align === 'with' ? 'With bias' : sent.align === 'against' ? 'Against bias' : 'Neutral bias'}</span>`}
         ${risk && (risk.violation || risk.dayViolation) && html`<span class="chip r" title="Risk above your limit plus the slippage tolerance">${risk.violation ? 'Over risk limit' : 'Over daily risk'}</span>`}
@@ -139,6 +144,8 @@ function IdeaPanel({ id, prev, next, reloadList }) {
           ${store.mode !== 'sample' && html`<button type="button" class="btn sm" onClick=${() => { pickTab('chart'); setTimeout(() => document.getElementById('shotfile')?.click(), 50); }}><${Icon} name="img" size=${15}/><span class="hide-sm">Add screenshot</span></button>`}
           <button type="button" class="btn sm" aria-label="Newer idea" disabled=${!prev} onClick=${prev}><${Icon} name="back" size=${15}/></button>
           <button type="button" class="btn sm" aria-label="Older idea" disabled=${!next} onClick=${next}><${Icon} name="chev" size=${15}/></button>
+          ${i.status === 'closed' && html`<button type="button" class=${cls('btn sm', nearBe && 'amber')} onClick=${toggleWashed} aria-pressed=${!!i.washed}
+            title=${i.washed ? 'Count this as a win or loss again' : 'Scratched at about break-even? Count it as break-even instead of a small win or loss'}><${Icon} name="wash" size=${15}/><span class="hide-sm">${i.washed ? 'Washed ✓' : 'Mark washed'}</span></button>`}
           ${i.status === 'closed' && html`<button type="button" class=${cls('btn sm', !i.reviewed_at && 'pri')} onClick=${toggleReviewed}>${i.reviewed_at ? 'Reviewed ✓ (undo)' : html`<${Icon} name="check" size=${15}/>Mark reviewed`}</button>`}</div></div>
       <div class="sub" style="font-size:12.5px">${fmt.dateY(i.open_time)} · ${fmt.time(i.open_time)} → ${i.close_time ? fmt.time(i.close_time) + (fmt.date(i.close_time) !== fmt.date(i.open_time) ? ' next day' : '') + ' AEST · held ' + fmt.dur(i.close_time - i.open_time) : 'still open'}
         · ${lead.length} position${lead.length > 1 ? 's' : ''} on ${i.lead_name}${i.accounts.length > 1 ? ` · copied to ${i.accounts.length - 1} account${i.accounts.length > 2 ? 's' : ''}` : ''}</div>

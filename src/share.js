@@ -3,7 +3,7 @@
 // Only the one account the link was made for is ever read, and only what the link's options allow.
 import { all, first, run, getSettings } from './db.js';
 import { loadIdeas } from './ideas.js';
-import { summary } from './stats.js';
+import { summary, isWin, isLoss } from './stats.js';
 import { loadPropStatus } from './prop.js';
 import { bneDay } from './time.js';
 
@@ -107,7 +107,7 @@ export async function sharedData(db, L) {
     const m = bneDay(i.close_time).slice(0, 7);
     const o = (months[m] ||= { month: m, count: 0, wins: 0, losses: 0, net: 0, r: 0 });
     o.count++; o.net += i.net; o.r += i.r || 0;
-    if (i.basisNet > 0) o.wins++; else if (i.basisNet < 0) o.losses++;
+    if (isWin(i)) o.wins++; else if (isLoss(i)) o.losses++;
   }
   const monthly = Object.values(months).sort((a, b) => b.month.localeCompare(a.month)).map((o) => ({
     month: o.month, count: o.count, wins: o.wins, losses: o.losses, r: r2(o.r), pct: pct(o.net), ...(money ? { net: r2(o.net) } : {}) }));

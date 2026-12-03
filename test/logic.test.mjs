@@ -336,3 +336,15 @@ test('trading schedule parses market and Brisbane times', async () => {
   assert.deepEqual(parseSchedule('JP225@10:00-14:00, NAS100@16:00-20:00'), [{ symbol: 'JP225', from: '10:00', to: '14:00' }, { symbol: 'NAS100', from: '16:00', to: '20:00' }]);
   assert.deepEqual(parseSchedule('bad'), []);
 });
+
+test('washed trades count as break-even, but their money still counts', () => {
+  const s = summary([
+    { net: 200, basisNet: 200, r: 1 },
+    { net: -100, basisNet: -100, r: -1 },
+    { net: 6, basisNet: 6, r: 0.01, washed: true },
+    { net: -4, basisNet: -4, r: -0.01, washed: true },
+  ]);
+  assert.equal(s.wins, 1); assert.equal(s.losses, 1); assert.equal(s.breakeven, 2);
+  assert.equal(s.winRate, 0.5); assert.equal(s.totalNet, 102);
+  assert.equal(s.avgWinR, 1); assert.equal(s.avgLossR, -1);
+});

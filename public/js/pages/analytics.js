@@ -20,14 +20,14 @@ export function marketOf(sym) {
 }
 const holdOf = (m) => (m < 15 ? '< 15 min' : m < 60 ? '15–60 min' : m < 240 ? '1–4 h' : m < 1440 ? '4–24 h' : '> 1 day');
 const HOLDS = ['< 15 min', '15–60 min', '1–4 h', '4–24 h', '> 1 day'];
-const outOf = (i) => (i.basisNet > 0 ? 'Win' : i.basisNet < 0 ? 'Loss' : 'Breakeven');
+const outOf = (i) => (i.washed ? 'Breakeven' : i.basisNet > 0 ? 'Win' : i.basisNet < 0 ? 'Loss' : 'Breakeven');
 const fR = (v) => (v == null || !isFinite(v) ? '—' : fmt.r(v));
 const tone = (v) => (v > 0.004 ? 'pos' : v < -0.004 ? 'neg' : 'mut');
 const pfTxt = (v) => (v === Infinity ? '∞' : v == null ? '—' : v.toFixed(2));
 
 /** Win/loss by the lead account's result (as everywhere else); R stats only where R is known. */
 function stat(xs) {
-  const n = xs.length, w = xs.filter((x) => x.basisNet > 0).length, l = xs.filter((x) => x.basisNet < 0).length;
+  const n = xs.length, w = xs.filter((x) => !x.washed && x.basisNet > 0).length, l = xs.filter((x) => !x.washed && x.basisNet < 0).length;
   const rx = xs.filter((x) => x.r != null);
   const tot = rx.reduce((a, x) => a + x.r, 0);
   const gw = rx.filter((x) => x.r > 0).reduce((a, x) => a + x.r, 0), gl = -rx.filter((x) => x.r < 0).reduce((a, x) => a + x.r, 0);

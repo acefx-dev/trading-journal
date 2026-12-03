@@ -7,7 +7,7 @@ import { newShareToken } from './share.js';
 import { sentimentByDay } from './sentiment.js';
 import { resolveScope, loadIdeas, aggregate } from './ideas.js';
 import { loadPaths } from './path.js';
-import { summary, drawdown, groupSummary, rBuckets, behaviour, sessionOf } from './stats.js';
+import { summary, isWin, isLoss, drawdown, groupSummary, rBuckets, behaviour, sessionOf } from './stats.js';
 import { bneDay, bneDayStart, bneToday, addDays, bneMonthRange } from './time.js';
 import { netOf, round } from './build.js';
 import { canonical } from './symbols.js';
@@ -376,8 +376,8 @@ on('GET', '/ideas', async ({ db, sample, q }) => {
   if (q.strategy) ideas = ideas.filter((i) => String(i.strategy_id ?? 'none') === q.strategy);
   if (q.symbol) ideas = ideas.filter((i) => i.symbol === q.symbol.toUpperCase());
   if (q.review === 'todo') ideas = ideas.filter((i) => !i.reviewed && i.status === 'closed');
-  if (q.result === 'win') ideas = ideas.filter((i) => i.basisNet > 0);
-  if (q.result === 'loss') ideas = ideas.filter((i) => i.basisNet < 0);
+  if (q.result === 'win') ideas = ideas.filter(isWin);
+  if (q.result === 'loss') ideas = ideas.filter(isLoss);
   const limit = Math.min(Number(q.limit) || 100, 500), offset = Number(q.offset) || 0;
   return { total: ideas.length, summary: summary(ideas.filter((i) => i.status === 'closed')), items: ideas.slice(offset, offset + limit) };
 });
@@ -457,6 +457,7 @@ on('PUT', '/ideas/:id', async ({ db, params, request, sample }) => {
   if ('emotion' in b) set.emotion = txt(b.emotion, 40);
   if ('notes' in b) set.notes = txt(b.notes, 20000);
   if ('reviewed' in b) set.reviewed_at = b.reviewed ? Date.now() : null;
+  if ('washed' in b) set.washed = b.washed ? 1 : 0;
   const keys = Object.keys(set);
   if (!keys.length) return { ok: true };
   set.updated_at = Date.now();
@@ -704,7 +705,7 @@ on('GET', '/calendar', async ({ db, sample, q }) => {
     const d = bneDay(i.close_time);
     const x = (days[d] ||= { day: d, net: 0, ideas: 0, wins: 0, losses: 0, accounts: {} });
     x.net += i.net; x.ideas++;
-    if (i.basisNet > 0) x.wins++; else if (i.basisNet < 0) x.losses++;
+    if (isWin(i)) x.wins++; else if (isLoss(i)) x.losses++;
     for (const a of i.accounts) if (!scope.ids || scope.ids.has(a.account_id)) x.accounts[a.name] = round((x.accounts[a.name] || 0) + a.net, 2);
   }
   for (const d of Object.values(days)) d.net = round(d.net, 2);
@@ -776,7 +777,7 @@ on('GET', '/analytics/ideas', async ({ db, sample, q }) => {
     ideas: ideas.map((i) => ({
       id: i.id, open_time: i.open_time, close_time: i.close_time, symbol: i.symbol, direction: i.direction,
       strategy_id: i.strategy_id, strategy: i.strategy_name || 'No strategy', r: i.r, net: i.net, basisNet: i.basisNet, costs: i.costs,
-      rating: i.rating, mistakes: i.mistakes, reviewed: i.reviewed, positions: i.lead_positions,
+      rating: i.rating, mistakes: i.mistakes, reviewed: i.reviewed, washed: !!i.washed, positions: i.lead_positions,
       ckTotal: i.checklistTotal, ckDone: i.checklistDone, missed: [...(i.checklistMissed || []), ...(i.risk_violation ? ['risk_trade'] : []), ...(i.day_violation ? ['risk_day'] : [])],
       autoViolation: !!(i.risk_violation || i.day_violation), align: i.align, bias: i.bias,
       mae: i.path ? i.path.mae_r : null, mfe: i.path ? i.path.mfe_r : null, maeFirst: i.path && i.path.mae_t && i.path.mfe_t ? i.path.mae_t < i.path.mfe_t : null,
@@ -1267,7 +1268,7 @@ on('GET', '/review', async ({ db, sample, q }) => {
   for (const i of ideas) {
     const d = bneDay(i.close_time);
     const x = (byDay[d] ||= { day: d, net: 0, ideas: 0, wins: 0, losses: 0 });
-    x.net = round(x.net + i.net, 2); x.ideas++; if (i.basisNet > 0) x.wins++; else if (i.basisNet < 0) x.losses++;
+    x.net = round(x.net + i.net, 2); x.ideas++; if (isWin(i)) x.wins++; else if (isLoss(i)) x.losses++;
   }
   const withR = ideas.filter((i) => i.r != null);
   const withList = ideas.filter((i) => i.checklistTotal > 0);

@@ -142,6 +142,7 @@ button.chip.off { background: #151A23; color: var(--mut); border: 1px solid var(
 .btn:hover { background: #1B212C; } .btn:disabled { opacity: .5; cursor: default; }
 .btn.pri { background: var(--blue); border-color: var(--blue); color: var(--bg); font-weight: 600; }
 .btn.pri:hover { background: #7AA2FF; }
+.btn.amber { border-color: rgba(255,184,77,.55); color: #FFD08A; } .btn[aria-pressed="true"] { background: #1A2130; border-color: #3A4560; }
 .btn.danger { color: #FF9AA2; border-color: #4A2329; }
 .btn.sm { min-height: 32px; padding: 0 10px; font-size: 12px; }
 .btn.ghost { background: transparent; border-color: transparent; }

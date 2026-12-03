@@ -17,7 +17,7 @@ export function Strategies() {
   const perf = {};
   if (stats.data) for (const i of stats.data.ideas) if (i.close_time >= from) (perf[i.strategy_id] ||= []).push(i);
   const sum = (xs = []) => {
-    const rx = xs.filter((x) => x.r != null), tot = rx.reduce((a, x) => a + x.r, 0), w = xs.filter((x) => x.basisNet > 0).length, l = xs.filter((x) => x.basisNet < 0).length;
+    const rx = xs.filter((x) => x.r != null), tot = rx.reduce((a, x) => a + x.r, 0), w = xs.filter((x) => !x.washed && x.basisNet > 0).length, l = xs.filter((x) => !x.washed && x.basisNet < 0).length;
     const ck = xs.filter((x) => x.ckTotal > 0);
     return { n: xs.length, win: w + l ? Math.round(w * 100 / (w + l)) + '%' : '—', avg: rx.length ? tot / rx.length : null, tot, comp: ck.length ? Math.round(ck.filter((x) => x.ckDone >= x.ckTotal).length * 100 / ck.length) + '%' : '—' };
   };

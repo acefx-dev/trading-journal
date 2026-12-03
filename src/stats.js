@@ -7,6 +7,9 @@
 //   basisNet = P&L on the R-basis account (the Master/lead account, or the chosen account)
 //   r        = basisNet / risk at the initial S/L on that account, or null if unknown
 // Win / loss is decided by basisNet so that a combined view and a Master view agree.
+// A trade marked washed (scratched near break-even) is neither: it counts as break-even, whatever the few dollars were.
+export const isWin = (i) => !i.washed && i.basisNet > 0;
+export const isLoss = (i) => !i.washed && i.basisNet < 0;
 
 import { bneParts, bneDay } from './time.js';
 import { round } from './build.js';
@@ -15,13 +18,13 @@ import { sessionOf } from '../public/js/sessions.js';
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export function summary(ideas) {
-  const wins = ideas.filter((i) => i.basisNet > 0);
-  const losses = ideas.filter((i) => i.basisNet < 0);
+  const wins = ideas.filter(isWin);
+  const losses = ideas.filter(isLoss);
   const grossWin = ideas.reduce((a, i) => a + (i.net > 0 ? i.net : 0), 0);
   const grossLoss = ideas.reduce((a, i) => a + (i.net < 0 ? -i.net : 0), 0);
   const withR = ideas.filter((i) => i.r != null && isFinite(i.r));
-  const winR = withR.filter((i) => i.r > 0).map((i) => i.r);
-  const lossR = withR.filter((i) => i.r < 0).map((i) => i.r);
+  const winR = withR.filter((i) => !i.washed && i.r > 0).map((i) => i.r);
+  const lossR = withR.filter((i) => !i.washed && i.r < 0).map((i) => i.r);
   const totalNet = ideas.reduce((a, i) => a + i.net, 0);
   const decided = wins.length + losses.length;
   const avgWinR = avg(winR), avgLossR = avg(lossR);
@@ -108,7 +111,7 @@ export function behaviour(ideas, mistakeLabels = {}) {
 
   // the idea right after a losing idea (same Brisbane day or later)
   const afterLoss = [];
-  for (let k = 1; k < sorted.length; k++) if (sorted[k - 1].basisNet < 0) afterLoss.push(sorted[k]);
+  for (let k = 1; k < sorted.length; k++) if (isLoss(sorted[k - 1])) afterLoss.push(sorted[k]);
 
   // ideas per day vs. results: was the day's 3rd+ idea worse?
   const byDay = {};
