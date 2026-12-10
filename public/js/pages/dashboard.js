@@ -64,10 +64,19 @@ function Body({ d, reload, edit, setEdit }) {
   ${showKpis && html`<section class="kpi3" aria-label="Key figures">
     <div class="card kpi"><div class="cap">This month</div><div class=${cls('kv num', sgn(d.monthNet))}>${fmt.money(d.monthNet, 0)}</div>
       <div class="sub">${ms.count} idea${ms.count === 1 ? '' : 's'}${ms.rCount ? ` · ${(ms.expectancyR * ms.rCount >= 0 ? '+' : '') + (ms.expectancyR * ms.rCount).toFixed(1)}R` : ''}</div></div>
-    <div class="card kpi"><div class="cap">Win rate · 30 days</div><div class="kv num">${s30.winRate == null ? '—' : Math.round(s30.winRate * 100) + '%'}</div>
-      <div class="sub">${s30.wins} of ${s30.count} ideas</div></div>
-    <div class="card kpi"><div class="cap">Expectancy · 30 days</div><div class=${cls('kv num', sgn(s30.expectancyR))}>${s30.expectancyR == null ? '—' : fmt.r(s30.expectancyR)}</div>
-      <div class="sub">${s30.expectancy == null ? 'no closed ideas yet' : `about ${fmt.money(s30.expectancy, 0)} per idea`}</div></div>
+    <div class="card kpi edge" aria-label="Edge, last 30 days">
+      <div class="cap">Edge · last 30 days</div>
+      <div class="edge3">
+        <div title="Wins out of wins + losses. Washed and break-even trades are left out.">
+          <div class="lbl">Win rate</div><div class="kv num">${s30.winRate == null ? '—' : Math.round(s30.winRate * 100) + '%'}</div>
+          <div class="sub">${s30.wins}W · ${s30.losses}L${s30.breakeven ? ` · ${s30.breakeven} BE` : ''}</div></div>
+        <div title="Money won ÷ money lost. Above 1 means you're making money; 1.5+ is solid.">
+          <div class="lbl">Profit factor</div><div class=${cls('kv num', s30.profitFactorInfinite || s30.profitFactor >= 1 ? 'pos' : s30.profitFactor != null ? 'neg' : '')}>${fmt.pf(s30)}</div>
+          <div class="sub">${s30.profitFactor != null ? `$${s30.profitFactor.toFixed(2)} won per $1 lost` : s30.profitFactorInfinite ? 'no losses yet' : 'no closed ideas yet'}</div></div>
+        <div title="Average result per idea, in R and in dollars. This is what each new idea is worth on average.">
+          <div class="lbl">Expectancy</div><div class=${cls('kv num', sgn(s30.expectancyR))}>${s30.expectancyR == null ? '—' : fmt.r(s30.expectancyR)}</div>
+          <div class="sub">${s30.expectancy == null ? 'no closed ideas yet' : `≈ ${fmt.money(s30.expectancy, 0)} per idea`}</div></div>
+      </div></div>
   </section>`}</div>`}
   <${Grid} layout=${layout} panels=${panels} fit=${fit} edit=${edit} save=${save}/>`;
 }
